@@ -1,10 +1,14 @@
 package com.github.tartaricacid.touhoulittlemaid.ai.manager.entity;
 
+import com.github.tartaricacid.touhoulittlemaid.ai.service.ErrorCode;
+import com.github.tartaricacid.touhoulittlemaid.ai.service.agent.AgentBackend;
+import com.github.tartaricacid.touhoulittlemaid.ai.service.agent.AgentBackends;
+import com.github.tartaricacid.touhoulittlemaid.ai.service.agent.AgentRequest;
+import com.github.tartaricacid.touhoulittlemaid.ai.service.agent.AgentResponse;
 import com.github.tartaricacid.touhoulittlemaid.ai.manager.entity.summary.HistorySummaryManager;
 import com.github.tartaricacid.touhoulittlemaid.ai.manager.setting.papi.PapiReplacer;
 import com.github.tartaricacid.touhoulittlemaid.ai.manager.setting.papi.StringConstant;
 import com.github.tartaricacid.touhoulittlemaid.ai.service.llm.DefaultLLMSite;
-import com.github.tartaricacid.touhoulittlemaid.ai.service.llm.LLMClient;
 import com.github.tartaricacid.touhoulittlemaid.ai.service.llm.LLMMessage;
 import com.github.tartaricacid.touhoulittlemaid.ai.service.llm.LLMSite;
 import com.github.tartaricacid.touhoulittlemaid.ai.service.tts.TTSClient;
@@ -78,17 +82,17 @@ public final class MaidAIChatManager extends MaidAIChatData {
 
     private void tryToChat(String message, ChatClientInfo clientInfo, @NotNull LLMSite site) {
         this.chatLanguage = clientInfo.language();
-        LLMClient chatClient = site.client();
+        AgentBackend backend = AgentBackends.configured();
         List<LLMMessage> messages = this.getMessages(this, clientInfo.language());
         if (messages.isEmpty()) {
-            this.onSettingIsEmpty(clientInfo, chatClient);
+            this.onSettingIsEmpty(clientInfo, site, backend);
         } else {
             HistoryMessagesCheck.checkMessages(messages);
-            this.normalChat(message, messages, chatClient);
+            this.normalChat(message, messages, site, backend);
         }
     }
 
-    private void normalChat(String message, List<LLMMessage> messages, LLMClient chatClient) {
+    private void normalChat(String message, List<LLMMessage> messages, LLMSite site, AgentBackend backend) {
         // 先插入临时的 context
         String messageWithContext = UserPromptContexts.addContext(this.maid, message);
 
@@ -99,17 +103,25 @@ public final class MaidAIChatManager extends MaidAIChatData {
 
         // 通信
         LLMCallback callback = new LLMCallback(this, messages);
-        chatClient.chat(callback);
+        this.chat(backend, new AgentRequest(callback, site));
     }
 
-    private void onSettingIsEmpty(ChatClientInfo clientInfo, LLMClient chatClient) {
+    private void onSettingIsEmpty(ChatClientInfo clientInfo, LLMSite site, AgentBackend backend) {
         ChatBubbleManager bubbleManager = this.maid.getChatBubbleManager();
         if (AIConfig.AUTO_GEN_SETTING_ENABLED.get()) {
             List<LLMMessage> messages = this.autoGenSetting(maid, clientInfo);
             AutoGenSettingCallback callback = new AutoGenSettingCallback(this, messages);
-            chatClient.chat(callback);
+            this.chat(backend, new AgentRequest(callback, site));
         } else {
             bubbleManager.addTextChatBubble("ai.touhou_little_maid.chat.llm.role_no_setting");
+        }
+    }
+
+    private void chat(AgentBackend backend, AgentRequest request) {
+        AgentResponse response = backend.chat(request);
+        if (!response.accepted()) {
+            String message = StringUtils.defaultIfBlank(response.message(), "Agent backend rejected chat request");
+            request.callback().onFailure(null, new Throwable(message), ErrorCode.REQUEST_SENDING_ERROR);
         }
     }
 

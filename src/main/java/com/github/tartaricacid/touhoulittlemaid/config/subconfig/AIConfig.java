@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.config.subconfig;
 
 import com.electronwill.nightconfig.core.EnumGetMethod;
+import com.github.tartaricacid.touhoulittlemaid.ai.service.agent.AgentBackendType;
 import com.github.tartaricacid.touhoulittlemaid.ai.service.stt.STTApiType;
 import net.minecraftforge.common.ForgeConfigSpec;
 import org.apache.commons.lang3.StringUtils;
@@ -11,6 +12,11 @@ public class AIConfig {
     public static ForgeConfigSpec.ConfigValue<String> LLM_PROXY_ADDRESS;
     public static ForgeConfigSpec.IntValue MAID_MAX_HISTORY_LLM_SIZE;
     public static ForgeConfigSpec.IntValue MAX_TOKENS_PER_PLAYER;
+    public static ForgeConfigSpec.EnumValue<AgentBackendType> AGENT_BACKEND_TYPE;
+    public static ForgeConfigSpec.ConfigValue<String> HERMES_AGENT_ENDPOINT;
+    public static ForgeConfigSpec.ConfigValue<String> HERMES_AGENT_SESSION_ID;
+    public static ForgeConfigSpec.ConfigValue<String> HERMES_AGENT_API_KEY;
+    public static ForgeConfigSpec.IntValue HERMES_AGENT_TIMEOUT;
 
     public static ForgeConfigSpec.BooleanValue TTS_ENABLED;
     public static ForgeConfigSpec.ConfigValue<String> TTS_LANGUAGE;
@@ -39,6 +45,21 @@ public class AIConfig {
 
         builder.comment("The maximum tokens that a player can use");
         MAX_TOKENS_PER_PLAYER = builder.defineInRange("MaxTokensPerPlayer", Integer.MAX_VALUE, 1, Integer.MAX_VALUE);
+
+        builder.comment("Agent backend used for maid LLM conversations. OPENAI preserves the existing OpenAI-compatible tool loop.");
+        AGENT_BACKEND_TYPE = builder.defineEnum("AgentBackendType", AgentBackendType.OPENAI, EnumGetMethod.NAME_IGNORECASE);
+
+        builder.comment("Hermes agent endpoint. Only HTTP loopback URLs are accepted by the built-in Hermes backend.");
+        HERMES_AGENT_ENDPOINT = builder.define("HermesAgentEndpoint", "http://127.0.0.1:8642/v1/chat/completions");
+
+        builder.comment("Hermes agent session id. This is not a secret.");
+        HERMES_AGENT_SESSION_ID = builder.define("HermesAgentSessionId", "tlm-maid");
+
+        builder.comment("Optional Hermes agent API key. When non-empty, it is sent as an Authorization Bearer token.");
+        HERMES_AGENT_API_KEY = builder.define("HermesAgentApiKey", "");
+
+        builder.comment("Hermes agent request timeout in seconds");
+        HERMES_AGENT_TIMEOUT = builder.defineInRange("HermesAgentTimeout", 60, 1, 300);
 
         builder.comment("Whether or not to enable the TTS feature");
         TTS_ENABLED = builder.define("TTSEnabled", true);

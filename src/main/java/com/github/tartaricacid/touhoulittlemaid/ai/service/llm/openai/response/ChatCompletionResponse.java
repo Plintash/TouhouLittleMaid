@@ -31,8 +31,11 @@ public class ChatCompletionResponse {
 
     @Nullable
     public Message getFirstChoice() {
-        if (this.choices.length > 0) {
+        if (this.choices != null && this.choices.length > 0) {
             Choice choice = this.choices[0];
+            if (choice == null) {
+                return null;
+            }
             return choice.getMessage();
         }
         return null;
