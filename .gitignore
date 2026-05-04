@@ -27,6 +27,9 @@ runs
 run
 src/generated/resources/.cache
 src/test
+!src/test/
+!src/test/java/
+!src/test/java/**
 
 # Files from Forge MDK
 forge*changelog.txt
